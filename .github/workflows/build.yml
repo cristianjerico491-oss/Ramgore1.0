@@ -16,4 +16,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: RamGore
-          path: libs/armeabi-v7a/libRamGore.so
+          path: libs/armeabi-v7a/*.so
