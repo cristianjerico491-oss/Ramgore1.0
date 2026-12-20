@@ -1,7 +1,7 @@
-// RamGore v1.2 - plugin AML untuk GTA SA Android
-// Ped ditabrak kendaraan di atas kecepatan tertentu -> damage diubah jadi
-// tipe senjata yang dikenali ActiveMotion (katana), diulang makin banyak
-// makin cepat kendaraannya.
+// RamGore v1.3 - plugin AML untuk GTA SA Android
+// Dua varian dari satu kode:
+//  Blood : darah muncrat saja (tipe damage katana)
+//  Cut   : lebih brutal, mencoba memicu pemutusan badan (-DMODE_CUT)
 
 #include <mod/amlmod.h>
 #include <mod/logger.h>
@@ -9,18 +9,25 @@
 #include <math.h>
 #include <stdint.h>
 
-MYMODCFG(net.user.ramgore, Ram Gore, 1.2, Kamu)
+#ifdef MODE_CUT
+MYMODCFG(net.user.ramgorecut, Ram Gore Cut, 1.3, Kamu)
+#define WEAPON_FAKE         25     // shotgun (ada di daftar Weapons ActiveMotion)
+#define MAX_HITS            6
+#define KMH_PER_EXTRA_HIT   10.0f
+#else
+MYMODCFG(net.user.ramgoreblood, Ram Gore Blood, 1.3, Kamu)
+#define WEAPON_FAKE         8      // katana
+#define MAX_HITS            4
+#define KMH_PER_EXTRA_HIT   15.0f
+#endif
 
 // ---------------- PENGATURAN ----------------
 #define SPEED_KMH_MIN        60.0f
-#define KMH_PER_EXTRA_HIT    15.0f
-#define MAX_HITS             4
 #define OFF_CALC_DAMAGER     0x0
 #define OFF_CALC_WEAPON      0xC
 #define OFF_VEH_MOVESPEED    0x44
 #define WEAPON_RAMMEDBYCAR   49
 #define WEAPON_RUNOVERBYCAR  50
-#define WEAPON_FAKE          8     // katana (ada di daftar Weapons ActiveMotion)
 // --------------------------------------------
 
 static void* hGTASA = nullptr;
