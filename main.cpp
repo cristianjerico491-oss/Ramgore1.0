@@ -1,7 +1,7 @@
-// RamGore v1.3 - plugin AML untuk GTA SA Android
-// Dua varian dari satu kode:
-//  Blood : darah muncrat saja (tipe damage katana)
-//  Cut   : lebih brutal, mencoba memicu pemutusan badan (-DMODE_CUT)
+// RamGore v1.4 - plugin AML untuk GTA SA Android
+// Tipe senjata palsu dan jumlah hantaman dipilih menurut kecepatan kendaraan.
+//  Blood : katana terus, jumlah hantaman naik sesuai kecepatan
+//  Cut   : makin cepat -> senjata makin "berat" (-DMODE_CUT)
 
 #include <mod/amlmod.h>
 #include <mod/logger.h>
@@ -9,20 +9,27 @@
 #include <math.h>
 #include <stdint.h>
 
+typedef struct { float minKmh; int weapon; int hits; } Tier;
+
 #ifdef MODE_CUT
-MYMODCFG(net.user.ramgorecut, Ram Gore Cut, 1.3, Kamu)
-#define WEAPON_FAKE         25     // shotgun (ada di daftar Weapons ActiveMotion)
-#define MAX_HITS            6
-#define KMH_PER_EXTRA_HIT   10.0f
+MYMODCFG(net.user.ramgorecut, Ram Gore Cut, 1.4, Kamu)
+static const Tier TIERS[] = {
+    {  60.0f,  8, 1 },   // katana
+    {  80.0f, 25, 3 },   // shotgun
+    { 100.0f, 38, 5 },   // minigun
+    { 130.0f, 51, 1 },   // ledakan
+};
 #else
-MYMODCFG(net.user.ramgoreblood, Ram Gore Blood, 1.3, Kamu)
-#define WEAPON_FAKE         8      // katana
-#define MAX_HITS            4
-#define KMH_PER_EXTRA_HIT   15.0f
+MYMODCFG(net.user.ramgoreblood, Ram Gore Blood, 1.4, Kamu)
+static const Tier TIERS[] = {
+    {  60.0f, 8, 1 },
+    {  80.0f, 8, 2 },
+    { 100.0f, 8, 3 },
+    { 130.0f, 8, 4 },
+};
 #endif
 
 // ---------------- PENGATURAN ----------------
-#define SPEED_KMH_MIN        60.0f
 #define OFF_CALC_DAMAGER     0x0
 #define OFF_CALC_WEAPON      0xC
 #define OFF_VEH_MOVESPEED    0x44
@@ -31,6 +38,14 @@ MYMODCFG(net.user.ramgoreblood, Ram Gore Blood, 1.3, Kamu)
 // --------------------------------------------
 
 static void* hGTASA = nullptr;
+
+static const Tier* PickTier(float kmh)
+{
+    const Tier* t = nullptr;
+    for (unsigned i = 0; i < sizeof(TIERS) / sizeof(TIERS[0]); i++)
+        if (kmh >= TIERS[i].minKmh) t = &TIERS[i];
+    return t;
+}
 
 DECL_HOOKv(ComputeDamageResponse, void* calc, void* ped, void* resp, bool flag)
 {
@@ -47,13 +62,11 @@ DECL_HOOKv(ComputeDamageResponse, void* calc, void* ped, void* resp, bool flag)
                 float* mv = (float*)(veh + OFF_VEH_MOVESPEED);
                 float kmh = sqrtf(mv[0]*mv[0] + mv[1]*mv[1] + mv[2]*mv[2]) * 180.0f;
 
-                if (kmh >= SPEED_KMH_MIN)
+                const Tier* t = PickTier(kmh);
+                if (t)
                 {
-                    int hits = (int)((kmh - SPEED_KMH_MIN) / KMH_PER_EXTRA_HIT) + 1;
-                    if (hits > MAX_HITS) hits = MAX_HITS;
-
-                    *pWeapon = WEAPON_FAKE;
-                    for (int i = 0; i < hits; i++)
+                    *pWeapon = t->weapon;
+                    for (int i = 0; i < t->hits; i++)
                         ComputeDamageResponse(calc, ped, resp, flag);
                     *pWeapon = weapon;
                     return;
